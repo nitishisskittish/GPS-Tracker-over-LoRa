@@ -1,6 +1,6 @@
 #pragma once
+#include <Arduino.h>
 #include <cstddef>
-#include <cmsis_gcc.h> // or <Arduino.h> on STM32duino
 
 template <typename T, std::size_t max_length>
 class data_buffer
