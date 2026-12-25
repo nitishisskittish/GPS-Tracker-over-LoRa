@@ -134,13 +134,13 @@ public:
     bool send(const uint8_t *data, uint8_t len, uint32_t timeoutMs = 5000);
     bool startReceive();
     bool checkForPacket(PacketInfo &pkt);
-    int16_t readRssi();
 
     // ── Power management ────────────────────────────────────────────────────
     void goStandby();                       // standby, XOSC (fast wake, ~600 µA)
     void sleep(uint8_t wakeupParam = 0x04); // deep sleep (cold start / RTC wake)
 
     // ── Configuration (apply immediately, safe to call in any state) ────────
+    bool initialize_radio(uint32_t LORA_FREQ_HZ, uint8_t LORA_SF, float LORA_BW_KHZ, uint8_t LORA_CR, uint8_t LORA_SYNCWORD, uint16_t LORA_PREAMBLE, int8_t LORA_POWER_DBM);
     void setFrequency(uint32_t hz);
     void setSpreadingFactor(uint8_t sf);
     void setBandwidth(uint8_t bwCode);

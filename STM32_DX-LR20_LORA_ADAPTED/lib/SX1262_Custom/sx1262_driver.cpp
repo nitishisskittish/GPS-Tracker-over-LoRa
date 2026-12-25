@@ -351,6 +351,24 @@ void SX1262Radio::_reconfigure()
 //  Public Methods – Configuration Setters
 // ═════════════════════════════════════════════════════════════════════════════
 
+bool SX1262Radio::initialize_radio(uint32_t LORA_FREQ_HZ, uint8_t LORA_SF, float LORA_BW_KHZ, uint8_t LORA_CR, uint8_t LORA_SYNCWORD, uint16_t LORA_PREAMBLE, int8_t LORA_POWER_DBM)
+{
+    if (!begin(LORA_FREQ_HZ))
+        return false;
+    setFrequency(LORA_FREQ_HZ);
+    setSpreadingFactor(LORA_SF);
+    setBandwidth(SX1262Radio::bwFromKHz(LORA_BW_KHZ));
+    setCodingRate(LORA_CR);
+    setSyncWord(LORA_SYNCWORD);
+    setPreambleLength(LORA_PREAMBLE);
+    setCrc(true);
+    setHeaderImplicit(false);
+    setIqInverted(false);
+    setLdroMode(LDRO_AUTO);
+    setTxPower(LORA_POWER_DBM);
+    return true;
+}
+
 void SX1262Radio::setFrequency(uint32_t hz)
 {
     _cfg.frequencyHz = hz;

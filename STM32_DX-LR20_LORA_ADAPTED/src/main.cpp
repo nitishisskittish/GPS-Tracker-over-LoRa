@@ -1,3 +1,7 @@
+// ═════════════════════════════════════════════════════════════════════════════
+// STM32 DX-LR20 LoRa Adapter
+// ═════════════════════════════════════════════════════════════════════════════
+// LoRa transceiver application for STM32F103C8 with DX-LR20 module
 // Adapted from NeutralSystem/STM32_DX-LR20_LORA
 // https://github.com/NeutralSystem/STM32_DX-LR20_LORA
 // Original license: open source, personal and educational use.
@@ -18,32 +22,15 @@ static const uint8_t LORA_SYNCWORD = 0x2B;
 static const uint16_t LORA_PREAMBLE = 16;
 static const int8_t LORA_POWER_DBM = 14;
 
-static bool radioSetup()
-{
-    if (!radio.begin(LORA_FREQ_HZ))
-        return false;
-    radio.setFrequency(LORA_FREQ_HZ);
-    radio.setSpreadingFactor(LORA_SF);
-    radio.setBandwidth(SX1262Radio::bwFromKHz(LORA_BW_KHZ));
-    radio.setCodingRate(LORA_CR);
-    radio.setSyncWord(LORA_SYNCWORD);
-    radio.setPreambleLength(LORA_PREAMBLE);
-    radio.setCrc(true);
-    radio.setHeaderImplicit(false);
-    radio.setIqInverted(false);
-    radio.setLdroMode(LDRO_AUTO);
-    radio.setTxPower(LORA_POWER_DBM);
-    return true;
-}
-
 void setup()
 {
     Serial1.begin(115200);
-    radioSetup();
+    radio.initialize_radio(LORA_FREQ_HZ, LORA_SF, LORA_BW_KHZ, LORA_CR, LORA_SYNCWORD, LORA_PREAMBLE, LORA_POWER_DBM);
 #if role == reciever
     radio.startReceive();
 #endif
 }
+
 void loop()
 {
 #if role == transmitter

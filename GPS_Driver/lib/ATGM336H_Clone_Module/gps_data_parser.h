@@ -1,11 +1,22 @@
+// ═════════════════════════════════════════════════════════════════════════════
+// GPS Data Parser
+// ═════════════════════════════════════════════════════════════════════════════
+// NMEA sentence parsing and GPS coordinate extraction
+
 #pragma once
 
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <cstdio>
+#include <cstdint>
 #include "nmea_line.h"
 
-// Filters for RMC sentences
+// ═════════════════════════════════════════════════════════════════════════════
+// RMC Sentence Validation
+// ═════════════════════════════════════════════════════════════════════════════
+// Filters for RMC sentences - validates position fix type and autonomous flag
+
 inline bool valid_rmc(const NmeaLine &unparsed)
 {
     std::size_t i = 0;
@@ -34,7 +45,7 @@ inline bool valid_rmc(const NmeaLine &unparsed)
 
         if (field == 0)
         {
-            if (len < 3 || std::strncmp(&unparsed.text[start + len - 3], "RMC", 3) != 0) // Ensures sentence is of type RMC
+            if (len < 3 || std::strncmp(&unparsed.text[start + len - 3], "RMC", 3) != 0)
             {
                 return false;
             }
@@ -43,7 +54,7 @@ inline bool valid_rmc(const NmeaLine &unparsed)
         {
             if (len != 1 || unparsed.text[start] != 'A')
             {
-                return false; // Ensures data is valid, according to GPS
+                return false;
             }
         }
         else if (field == 12)
@@ -61,11 +72,20 @@ inline bool valid_rmc(const NmeaLine &unparsed)
     return false;
 }
 
+// ============================================================================
+// Fixed-point GPS coordinates
+// ============================================================================
+
+// Scale factor: 1e7 gives ~1 cm precision (dd.ddddddd)
+constexpr int32_t GPS_FIXED_SCALE_INT = 10000000;
+constexpr int GPS_FRAC_DIGITS = 7;
+constexpr std::size_t GPS_TEXT_SIZE = 1 + 3 + 1 + GPS_FRAC_DIGITS + 1; // 13
+
 struct GPS_coords
 {
     bool valid{false};
-    double lat{0.0};
-    double lon{0.0};
+    int32_t lat{0};
+    int32_t lon{0};
 };
 
 inline GPS_coords parse_rmc_coords(const NmeaLine &line)
@@ -139,10 +159,10 @@ inline GPS_coords parse_rmc_coords(const NmeaLine &line)
         return coords;
     }
 
-    double raw_lat = std::strtod(lat_buf, nullptr); // Latitude in degree minutes
-    double raw_lon = std::strtod(lon_buf, nullptr); // Longitude in degree minutes
+    // Convert ddmm.mmmm / dddmm.mmmm format into degree decimals, and then into fixed-point degrees.
+    double raw_lat = std::strtod(lat_buf, nullptr);
+    double raw_lon = std::strtod(lon_buf, nullptr);
 
-    // Converting to degree decimals
     int lat_deg = static_cast<int>(raw_lat / 100.0);
     int lon_deg = static_cast<int>(raw_lon / 100.0);
 
@@ -154,17 +174,67 @@ inline GPS_coords parse_rmc_coords(const NmeaLine &line)
         return coords;
     }
 
-    // Throwing converted degree decimal longitude and latitude into priorly defined GPS_coords coords struct.
-    coords.lat = static_cast<double>(lat_deg) + (lat_min / 60.0);
-    coords.lon = static_cast<double>(lon_deg) + (lon_min / 60.0);
+    double lat_dec = static_cast<double>(lat_deg) + (lat_min / 60.0);
+    double lon_dec = static_cast<double>(lon_deg) + (lon_min / 60.0);
+
     if (lat_hemi == 'S')
     {
-        coords.lat = -coords.lat;
+        lat_dec = -lat_dec;
     }
     if (lon_hemi == 'W')
     {
-        coords.lon = -coords.lon;
+        lon_dec = -lon_dec;
     }
+
+    // Convert to fixed-point with rounding
+    coords.lat = static_cast<int32_t>(lat_dec * static_cast<double>(GPS_FIXED_SCALE_INT) + (lat_dec >= 0.0 ? 0.5 : -0.5));
+    coords.lon = static_cast<int32_t>(lon_dec * static_cast<double>(GPS_FIXED_SCALE_INT) + (lon_dec >= 0.0 ? 0.5 : -0.5));
     coords.valid = true;
     return coords;
+}
+
+// Format a fixed-point value with GPS_FRAC_DIGITS fractional digits
+// Example: -1234567890 -> "-123.4567890"
+inline void format_fixed(int32_t value, char *buf, std::size_t buf_size)
+{
+    if (buf_size == 0)
+    {
+        return;
+    }
+
+    bool neg = value < 0;
+    int64_t v = neg ? -static_cast<int64_t>(value) : static_cast<int64_t>(value);
+
+    int32_t whole = static_cast<int32_t>(v / GPS_FIXED_SCALE_INT);
+    int32_t frac = static_cast<int32_t>(v % GPS_FIXED_SCALE_INT);
+
+    char frac_buf[GPS_FRAC_DIGITS + 1];
+    for (int i = GPS_FRAC_DIGITS - 1; i >= 0; --i)
+    {
+        frac_buf[i] = static_cast<char>('0' + (frac % 10));
+        frac /= 10;
+    }
+    frac_buf[GPS_FRAC_DIGITS] = '\0';
+
+    if (neg)
+    {
+        std::snprintf(buf, buf_size, "-%d.%s", whole, frac_buf);
+    }
+    else
+    {
+        std::snprintf(buf, buf_size, "%d.%s", whole, frac_buf);
+    }
+}
+
+// Formats the fixed point data into readable floats in "string" form.
+inline bool format_gps(const GPS_coords &coords, char *lat_buf, std::size_t lat_size,
+                       char *lon_buf, std::size_t lon_size)
+{
+    if (!coords.valid)
+    {
+        return false;
+    }
+    format_fixed(coords.lat, lat_buf, lat_size);
+    format_fixed(coords.lon, lon_buf, lon_size);
+    return true;
 }

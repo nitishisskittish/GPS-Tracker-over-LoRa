@@ -1,8 +1,16 @@
-#pragma once
+// ═════════════════════════════════════════════════════════════════════════════
+// NMEA Line Structure
+// ═════════════════════════════════════════════════════════════════════════════
+// Custom structure to store constructed sentences from the GPS data stream.
+// Strings took up too much space and only provided the benefit of being "size variable", but the size of constructed sentences are pretty much fixed and generally small.
 
+#pragma once
 #include <cstddef>
 
-// Custom object to store construted sentences from the GPS data stream. Using Strings to store the sentences, alongside all the very useful string functions, used up too much storage.
+// ═════════════════════════════════════════════════════════════════════════════
+// NmeaLine Structure Definition
+// ═════════════════════════════════════════════════════════════════════════════
+
 struct NmeaLine
 {
     char text[84]{};
